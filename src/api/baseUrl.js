@@ -1,15 +1,9 @@
 import axios from "axios";
 
-const normalizeBaseUrl = (url) => (url ? url.replace(/\/+$/, "") : "");
+const normalizeBaseUrl = (url) => (url ? url.trim().replace(/\/+$/, "") : "");
 
-/**
- * Restaurant / QR flows always call the backend API URL from env —
- * never the frontend site origin (e.g. sambhramaa.in) or legacy localhost:8000.
- */
 export const RESTAURANT_API_BASE_URL =
-  process.env.NODE_ENV === "development"
-    ? "http://localhost:3000"
-    : normalizeBaseUrl(process.env.REACT_APP_RESTAURANT_API_URL) || "http://localhost:3000";
+  normalizeBaseUrl(process.env.REACT_APP_RESTAURANT_API_URL) || "http://localhost:3000";
 
 export const restaurantClient = axios.create({
   baseURL: RESTAURANT_API_BASE_URL,
