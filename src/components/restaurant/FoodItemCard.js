@@ -14,18 +14,23 @@ const OrderTypeStepper = ({
   onIncrement,
   onDecrement,
   updating,
+  compact = false,
+  itemName,
 }) => {
   const isParcel = type === "parcel";
 
   return (
     <div
-      className={`food-type-stepper food-type-stepper--${type}`}
+      className={`food-type-stepper food-type-stepper--${type}${compact ? " food-type-stepper--compact" : ""}`}
+      role="group"
       aria-label={`${label} quantity controls`}
     >
       <div className="food-type-stepper__info">
-        <span className="food-type-stepper__icon" aria-hidden>
-          {isParcel ? "🥡" : "🍽️"}
-        </span>
+        {!compact && (
+          <span className="food-type-stepper__icon" aria-hidden>
+            {isParcel ? "🥡" : "🍽️"}
+          </span>
+        )}
         <div className="food-type-stepper__text">
           <span className="food-type-stepper__label">{label}</span>
           {sublabel && (
@@ -40,7 +45,7 @@ const OrderTypeStepper = ({
           className="food-type-stepper__btn food-type-stepper__btn--minus"
           disabled={updating || quantity <= 0}
           onClick={onDecrement}
-          aria-label={`Remove one ${label.toLowerCase()} item`}
+          aria-label={`Remove one ${compact ? itemName : `${label.toLowerCase()} item`}`}
         >
           −
         </button>
@@ -56,7 +61,7 @@ const OrderTypeStepper = ({
           className="food-type-stepper__btn food-type-stepper__btn--plus"
           disabled={updating}
           onClick={onIncrement}
-          aria-label={`Add one ${label.toLowerCase()} item`}
+          aria-label={`Add one ${compact ? itemName : `${label.toLowerCase()} item`}`}
         >
           +
         </button>
@@ -87,7 +92,7 @@ const FoodItemCard = ({
   const inCart = dineInQty > 0 || parcelQty > 0;
 
   return (
-    <article className="food-card">
+    <article className={`food-card${hideParcel ? " food-card--single-order-type" : ""}`}>
       <div className="food-card__media">
         {item.foodImage ? (
           <img src={item.foodImage} alt={item.name} loading="lazy" />
@@ -119,34 +124,36 @@ const FoodItemCard = ({
         {item.description && (
           <p className="food-card__desc">{item.description}</p>
         )}
+      </div>
 
-        <div className="food-card__order-types">
-          {inCart && !hideParcel && (
-            <p className="food-card__order-types-heading">Choose quantity by type</p>
-          )}
+      <div className="food-card__order-types">
+        {inCart && !hideParcel && (
+          <p className="food-card__order-types-heading">Choose quantity by type</p>
+        )}
 
+        <OrderTypeStepper
+          type="dinein"
+          label={dineInLabel}
+          sublabel={dineInSublabel}
+          quantity={dineInQty}
+          onIncrement={() => onAddDineIn(item)}
+          onDecrement={() => onRemoveDineIn(item)}
+          updating={updatingDineIn}
+          compact={hideParcel}
+          itemName={item.name}
+        />
+
+        {!hideParcel ? (
           <OrderTypeStepper
-            type="dinein"
-            label={dineInLabel}
-            sublabel={dineInSublabel}
-            quantity={dineInQty}
-            onIncrement={() => onAddDineIn(item)}
-            onDecrement={() => onRemoveDineIn(item)}
-            updating={updatingDineIn}
+            type="parcel"
+            label="Takeaway"
+            sublabel={parcelSublabel || "Pack to go"}
+            quantity={parcelQty}
+            onIncrement={() => onAddParcel(item)}
+            onDecrement={() => onRemoveParcel(item)}
+            updating={updatingParcel}
           />
-
-          {!hideParcel ? (
-            <OrderTypeStepper
-              type="parcel"
-              label="Takeaway"
-              sublabel={parcelSublabel || "Pack to go"}
-              quantity={parcelQty}
-              onIncrement={() => onAddParcel(item)}
-              onDecrement={() => onRemoveParcel(item)}
-              updating={updatingParcel}
-            />
-          ) : null}
-        </div>
+        ) : null}
       </div>
     </article>
   );

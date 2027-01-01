@@ -801,9 +801,7 @@ const RestaurantPage = () => {
                       parcelQty={parcel}
                       hideParcel={isFineDining}
                       dineInLabel={isFineDining ? "Add to cart" : "Dine-in"}
-                      dineInSublabel={
-                        isFineDining ? "Place order when you are ready" : "Served at your table"
-                      }
+                      dineInSublabel={isFineDining ? null : undefined}
                       onAddDineIn={(food) =>
                         isFineDining ? handleAddToSession(food) : handleAdd(food, false)
                       }

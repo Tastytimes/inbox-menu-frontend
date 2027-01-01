@@ -102,8 +102,13 @@
 }
 
 .food-card {
-  display: flex;
-  gap: 0.85rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "media details"
+    "media actions";
+  grid-template-rows: auto 1fr;
+  column-gap: 0.85rem;
   background: #fff;
   border-radius: 14px;
   padding: 0.75rem;
@@ -112,8 +117,8 @@
 }
 
 .food-card__media {
+  grid-area: media;
   position: relative;
-  flex-shrink: 0;
   width: 96px;
   height: 96px;
 }
@@ -155,7 +160,7 @@
 }
 
 .food-card__body {
-  flex: 1;
+  grid-area: details;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -197,6 +202,8 @@
 }
 
 .food-card__order-types {
+  grid-area: actions;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -354,6 +361,54 @@
   color: #1c1917;
   font-variant-numeric: tabular-nums;
   padding: 0 0.15rem;
+}
+
+.food-card--single-order-type .food-card__order-types {
+  margin-top: 0.5rem;
+}
+
+.food-type-stepper--compact {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.food-type-stepper--compact .food-type-stepper__info {
+  flex: 1 0 max-content;
+  max-width: 100%;
+}
+
+.food-type-stepper--compact .food-type-stepper__controls {
+  margin-left: auto;
+  border-color: #d6d3d1;
+  box-shadow: none;
+}
+
+.food-type-stepper--compact .food-type-stepper__btn {
+  width: 44px;
+  height: 44px;
+}
+
+.food-type-stepper--compact .food-type-stepper__btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+@media (max-width: 480px) {
+  .food-card--single-order-type {
+    grid-template-areas:
+      "media details"
+      "actions actions";
+    grid-template-rows: auto auto;
+    column-gap: 0.65rem;
+  }
+
+  .food-card--single-order-type .food-card__media {
+    width: 72px;
+    height: 72px;
+  }
 }
 
 .food-card__badge {
