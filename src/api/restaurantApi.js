@@ -121,6 +121,14 @@ export const createFineDineTableRequest = async (slug, payload) => {
   return data;
 };
 
+export const getFineDineTableRequestStatus = async (slug, requestId, signal) => {
+  const { data } = await restaurantClient.get(
+    `/fine-dine/public/tables/${slug}/requests/${encodeURIComponent(requestId)}`,
+    { signal, timeout: 6000 }
+  );
+  return data.status;
+};
+
 export const requestFineDineBill = async (slug, payload = {}) => {
   const { data } = await restaurantClient.post(
     `/fine-dine/public/tables/${slug}/bill`,
