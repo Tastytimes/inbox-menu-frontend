@@ -116,7 +116,7 @@ const playFallbackBeep = () => {
 
   try {
     audio.currentTime = 0;
-    void audio.play();
+    void audio.play()?.catch(() => {});
     return true;
   } catch {
     return false;

@@ -6,20 +6,21 @@ import {
   getCart,
   getFineDineTableContext,
   getRestaurantBySlug,
-  createFineDineTableRequest,
   inviteFineDineGroupGuest,
   requestFineDineOtp,
   verifyFineDineOtp,
   updateCartQuantity,
   updateFineDineSessionItem,
 } from "../api/restaurantApi";
-import TableRequestModal from "./TableRequestModal";
+import TableRequestActions from "./TableRequestActions";
 import CheckoutFooter from "./restaurant/CheckoutFooter";
 import FoodItemCard from "./restaurant/FoodItemCard";
+import GroupOrderCard from "./restaurant/GroupOrderCard";
 import MenuAccordion from "./restaurant/MenuAccordion";
 import MenuCategoryJump from "./restaurant/MenuCategoryJump";
 import MenuSearch from "./restaurant/MenuSearch";
 import RestaurantHeader from "./restaurant/RestaurantHeader";
+import WhatsAppChatButton from "./support/WhatsAppChatButton";
 import { getStoredCartId, setStoredCartId } from "../utils/cartStorage";
 import { findCartLine, getFoodCartCounts } from "../utils/parcelHelpers";
 import { setLastRestaurantSlug } from "../utils/customerStorage";
@@ -93,11 +94,6 @@ const RestaurantPage = () => {
   const [guestPhone, setGuestPhone] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestCount, setGuestCount] = useState("2");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteBusy, setInviteBusy] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [requestBusy, setRequestBusy] = useState(false);
   const [currentGuest, setCurrentGuest] = useState(null);
   const [sessionTab, setSessionTab] = useState(null);
   const [seatingBusy, setSeatingBusy] = useState(false);
@@ -577,50 +573,16 @@ const RestaurantPage = () => {
     }
   };
 
-  const handleInviteGuest = async (event) => {
-    event.preventDefault();
-    if (!inviteEmail.trim()) {
-      showToast("Enter the email address to invite.", true);
-      return;
-    }
-    setInviteBusy(true);
-    try {
-      const hostPhone = currentGuest?.phone || sessionTab?.guestPhone || undefined;
-      const result = await inviteFineDineGroupGuest(slug, {
-        email: inviteEmail.trim(),
-        guestPhone: hostPhone,
-        ...(hostPhone
-          ? {}
-          : { guestId: currentGuest?.guestId || currentGuest?.id || undefined }),
-      });
-      const sentTo = inviteEmail.trim();
-      setInviteEmail("");
-      setInviteOpen(false);
-      await refreshTableContext();
-      showToast(result.message || `Invite sent to ${sentTo}`);
-    } catch (err) {
-      showToast(err.response?.data?.message || "Could not send that invite.", true);
-    } finally {
-      setInviteBusy(false);
-    }
-  };
-
-  const handleTableRequest = async ({ type, note }) => {
-    setRequestBusy(true);
-    try {
-      const result = await createFineDineTableRequest(slug, {
-        type,
-        note,
-        guestId: currentGuest?.guestId || currentGuest?.id,
-        guestPhone: currentGuest?.phone || sessionTab?.guestPhone,
-      });
-      setRequestOpen(false);
-      showToast(result.message || "Request sent to the captain.");
-    } catch (err) {
-      showToast(err.response?.data?.message || "Could not send that request.", true);
-    } finally {
-      setRequestBusy(false);
-    }
+  const handleInviteGuest = async (email) => {
+    const hostPhone = currentGuest?.phone || sessionTab?.guestPhone || undefined;
+    await inviteFineDineGroupGuest(slug, {
+      email,
+      guestPhone: hostPhone,
+      ...(hostPhone
+        ? {}
+        : { guestId: currentGuest?.guestId || currentGuest?.id || undefined }),
+    });
+    void refreshTableContext().catch(() => {});
   };
 
   if (loading) {
@@ -659,13 +621,7 @@ const RestaurantPage = () => {
   const cartTotal = sessionCartItems.reduce((sum, item) => sum + Number(item.lineFoodTotal || 0), 0);
   const hasCartItems = isFineDining ? cartCount > 0 : !!cart?.items?.length;
   const menuLocked = isFineDining && seatingStep !== "seated";
-  const sessionGuests = sessionTab?.guests ?? [];
-  const pendingInvites = (sessionTab?.invites ?? []).filter(
-    (invite) => invite.status === "pending"
-  );
-  const groupStarted = Boolean(
-    sessionTab?.groupStarted || pendingInvites.length || sessionGuests.some((guest) => guest.role === "guest")
-  );
+  const showTableService = isFineDining && !menuLocked && Boolean(currentGuest);
 
   return (
     <div className={`restaurant-page ${hasCartItems ? "restaurant-page--has-cart" : ""}`}>
@@ -684,24 +640,20 @@ const RestaurantPage = () => {
             <span />
           )}
           <div className="restaurant-page__toolbar-links">
-            {isFineDining && seatingStep === "seated" && currentGuest ? (
-              <button
-                type="button"
-                className="restaurant-page__orders-link"
-                onClick={() => setRequestOpen(true)}
-              >
-                Request
-              </button>
+            {showTableService ? (
+              <a href="#table-service" className="restaurant-page__service-link">
+                Table service
+              </a>
             ) : null}
-            {isFineDining && seatingStep === "seated" && currentGuest?.role === "host" ? (
-              <button
-                type="button"
-                className="restaurant-page__orders-link"
-                onClick={() => setInviteOpen(true)}
-              >
-                Group order
-              </button>
-            ) : null}
+            <WhatsAppChatButton
+              label="Chat support"
+              className="restaurant-page__support-link"
+              fallback={(
+                <Link to={routes.contact} className="restaurant-page__support-link">
+                  Contact support
+                </Link>
+              )}
+            />
             <Link to={routes.trackOrders} className="restaurant-page__orders-link">
               Track orders
             </Link>
@@ -717,6 +669,18 @@ const RestaurantPage = () => {
         ) : null}
       </div>
 
+      {isFineDining ? (
+        <div className="group-order-section">
+          <GroupOrderCard
+            key={`${slug}:${sessionTab?.id}:${currentGuest?.guestId}`}
+            seatingStep={seatingStep}
+            guest={currentGuest}
+            session={sessionTab}
+            onInvite={handleInviteGuest}
+          />
+        </div>
+      ) : null}
+
       {isFineDining && seatingStep !== "seated" ? (
         <section className="seating-card">
           <h2>
@@ -731,19 +695,16 @@ const RestaurantPage = () => {
           ) : null}
           {seatingStep === "pending" ? (
             <p>
-              Your captain is confirming the table. Keep this page open. After you are seated
-              you can start a group order and invite friends by email.
+              Keep this page open while your captain confirms the table.
             </p>
           ) : seatingStep === "occupied" ? (
             <p>
-              This table is already seated. Ask the host to invite you by email, then open that
-              link to join the group order.
+              This table already has an active order.
             </p>
           ) : (
             <>
               <p>
-                Ask your captain for the seating code. After they confirm your table, the menu
-                opens and you can invite friends to the bill.
+                Ask your captain for the seating code to open the menu.
               </p>
               <button
                 type="button"
@@ -803,98 +764,19 @@ const RestaurantPage = () => {
         </section>
       ) : null}
 
-      {isFineDining && seatingStep === "seated" && currentGuest ? (
-        <section className="group-order-banner">
-          <p>
-            Ordering as {currentGuest.name}
-            {currentGuest.role === "host" ? " · table host" : ""}. The bill stays with{" "}
-            {sessionTab?.hostName || currentGuest.name}.
-          </p>
-          {sessionGuests.length > 1 ? (
-            <p className="group-order-banner__people">
-              On this bill:{" "}
-              {sessionGuests
-                .map((guest) =>
-                  guest.role === "host"
-                    ? `${guest.name} (host)`
-                    : guest.email
-                      ? `${guest.email} · invited by email`
-                      : guest.name
-                )
-                .join(", ")}
-            </p>
-          ) : null}
-          {currentGuest.role === "guest" ? (
-            <p className="seating-form__hint">
-              You can add dishes and view the bill. Only the host can request the bill.
-            </p>
-          ) : pendingInvites.length ? (
-            <p className="seating-form__hint">
-              Waiting to join: {pendingInvites.map((invite) => invite.email).join(", ")}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      {inviteOpen ? (
-        <div className="group-order-modal" role="presentation">
-          <button
-            type="button"
-            className="group-order-modal__backdrop"
-            aria-label="Close group order"
-            onClick={() => !inviteBusy && setInviteOpen(false)}
-          />
-          <div
-            className="group-order-modal__panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="group-order-title"
-          >
-            <h2 id="group-order-title">Group order</h2>
-            <p>
-              {groupStarted
-                ? "Enter a friend’s email. They join this bill after opening the invite link."
-                : "Enter a friend’s email to start a group order. They can add dishes to your bill."}
-            </p>
-            <form className="group-order-invite" onSubmit={handleInviteGuest}>
-              <label>
-                Email
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(event) => setInviteEmail(event.target.value)}
-                  autoComplete="email"
-                  placeholder="friend@email.com"
-                  autoFocus
-                />
-              </label>
-              <div className="group-order-modal__actions">
-                <button
-                  type="button"
-                  className="group-order-modal__cancel"
-                  disabled={inviteBusy}
-                  onClick={() => setInviteOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" disabled={inviteBusy}>
-                  {inviteBusy ? "Sending…" : "Send invite"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
-
-      <TableRequestModal
-        open={requestOpen}
-        busy={requestBusy}
-        onClose={() => setRequestOpen(false)}
-        onSubmit={(payload) => void handleTableRequest(payload)}
-      />
-
       {!menuLocked ? (
         <main className="menu-content">
+          {showTableService ? (
+            <TableRequestActions
+              key={`${slug}:${sessionTab?.id}:${currentGuest.guestId || currentGuest.id}`}
+              slug={slug}
+              sessionId={sessionTab?.id}
+              guestId={currentGuest.guestId || currentGuest.id}
+              guestPhone={currentGuest.phone || sessionTab?.guestPhone}
+              canRequestBill={currentGuest.role === "host"}
+              onCompleted={showToast}
+            />
+          ) : null}
           {categories.length ? (
             <MenuAccordion
               categories={visibleCategories}

@@ -5,6 +5,7 @@ const WhatsAppChatButton = ({
   className = "",
   label = "Chat with us on WhatsApp",
   prefillMessage,
+  fallback = null,
 }) => {
   const [chatUrl, setChatUrl] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +48,7 @@ const WhatsAppChatButton = ({
   }, [prefillMessage]);
 
   if (loading || !chatUrl) {
-    return null;
+    return fallback;
   }
 
   return (

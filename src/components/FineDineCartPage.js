@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  createFineDineTableRequest,
   getFineDineTableContext,
   placeFineDineOrder,
   requestFineDineBill,
@@ -37,7 +36,7 @@ import {
   sumItemQuantities,
 } from "../utils/fineDineSession";
 import { getStoredFineDineGuest, matchSessionGuest } from "../utils/fineDineGuestStorage";
-import TableRequestModal from "./TableRequestModal";
+import TableRequestActions from "./TableRequestActions";
 import "./restaurant/RestaurantMenu.css";
 
 const PAY_OPTIONS = [
@@ -122,8 +121,6 @@ const FineDineCartPage = () => {
   const [payMethod, setPayMethod] = useState("");
   const [screen, setScreen] = useState("orders");
   const [showPay, setShowPay] = useState(false);
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [requestBusy, setRequestBusy] = useState(false);
 
   const showToast = useCallback((message, isError = false) => {
     setToast({ message, isError });
@@ -246,24 +243,6 @@ const FineDineCartPage = () => {
     }
   };
 
-  const handleTableRequest = async ({ type, note }) => {
-    setRequestBusy(true);
-    try {
-      const result = await createFineDineTableRequest(slug, {
-        type,
-        note,
-        guestId: guestActor.guestId,
-        guestPhone: guestActor.guestPhone,
-      });
-      setRequestOpen(false);
-      showToast(result.message || "Request sent to the captain.");
-    } catch (err) {
-      showToast(err.response?.data?.message || "Could not send that request.", true);
-    } finally {
-      setRequestBusy(false);
-    }
-  };
-
   const handlePlaceOrder = async () => {
     setBusy("place");
     try {
@@ -370,13 +349,6 @@ const FineDineCartPage = () => {
         <Link to={menuHref} className="checkout-page__back">
           ← Menu
         </Link>
-        <button
-          type="button"
-          className="restaurant-page__orders-link table-cart-request-link"
-          onClick={() => setRequestOpen(true)}
-        >
-          Request
-        </button>
         <div>
           <p className="table-cart-top__eyebrow">{restaurantName || "Table"}</p>
           <h1>{screen === "bill" ? "Bill" : getGuestLabel(session)}</h1>
@@ -389,6 +361,18 @@ const FineDineCartPage = () => {
           </p>
         </div>
       </header>
+
+      {currentGuest ? (
+        <TableRequestActions
+          key={`${slug}:${session.id}:${guestActor.guestId}`}
+          slug={slug}
+          sessionId={session.id}
+          guestId={guestActor.guestId}
+          guestPhone={guestActor.guestPhone}
+          canRequestBill={isHost}
+          onCompleted={showToast}
+        />
+      ) : null}
 
       {screen === "orders" ? (
         <>
@@ -581,13 +565,6 @@ const FineDineCartPage = () => {
           )}
         </footer>
       )}
-
-      <TableRequestModal
-        open={requestOpen}
-        busy={requestBusy}
-        onClose={() => setRequestOpen(false)}
-        onSubmit={(payload) => void handleTableRequest(payload)}
-      />
 
       {toast ? (
         <div
